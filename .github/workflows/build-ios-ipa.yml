@@ -1,0 +1,98 @@
+name: Build Philot iOS Dylib & IPA (macOS)
+
+on:
+  workflow_dispatch:
+    inputs:
+      ipa_url:
+        description: "Single IPA URL or split part 1 (.001)"
+        required: false
+        default: "https://github.com/196419878-alt/phi/releases/download/v1.0-base/Phigros-4.2.0.zip.001"
+      ipa_url_part2:
+        description: "Split part 2 (.002), leave empty for single IPA"
+        required: false
+        default: "https://github.com/196419878-alt/phi/releases/download/v1.0-base/Phigros-4.2.0.zip.002"
+      bundle_id:
+        description: "Optional custom CFBundleIdentifier"
+        required: false
+        default: ""
+      display_name:
+        description: "Optional custom display name"
+        required: false
+        default: ""
+      strip_plugins:
+        description: "Strip PlugIns and Watch extensions"
+        type: boolean
+        required: false
+        default: false
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build-ios:
+    runs-on: macos-15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Select Xcode & verify iPhoneOS SDK
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-path
+
+      - name: Ensure scripts executable
+        run: |
+          chmod +x mac_build_ipa.sh tools/build_ios_dylib.sh tools/package_ipa.sh tools/macho_inject.py
+
+      - name: Build libPhilotMod.dylib & PhilotMod.framework
+        run: |
+          ./mac_build_ipa.sh --dylib-only
+
+      - name: Download & Repack IPA (if ipa_url provided)
+        if: ${{ inputs.ipa_url != '' }}
+        env:
+          IPA_URL: ${{ inputs.ipa_url }}
+          IPA_URL_PART2: ${{ inputs.ipa_url_part2 }}
+          BUNDLE_ID: ${{ inputs.bundle_id }}
+          DISPLAY_NAME: ${{ inputs.display_name }}
+          STRIP_PLUGINS: ${{ inputs.strip_plugins }}
+        run: |
+          mkdir -p input
+          if [[ -n "$IPA_URL_PART2" ]]; then
+            echo "Downloading and merging split IPA..."
+            curl -fL --retry 3 "$IPA_URL" -o part1.bin
+            curl -fL --retry 3 "$IPA_URL_PART2" -o part2.bin
+            cat part1.bin part2.bin > Phigros_merged.zip
+            unzip -o Phigros_merged.zip -d input/
+            rm -f part1.bin part2.bin Phigros_merged.zip
+          else
+            curl -fL --retry 3 "$IPA_URL" -o input/Phigros.ipa
+          fi
+          ls -lh input/
+
+          IPA_FILE="$(find input -maxdepth 2 -name "*.ipa" | head -n 1)"
+          if [[ -z "$IPA_FILE" ]]; then
+            echo "Error: No .ipa found in input/"
+            exit 1
+          fi
+
+          ARGS=("--skip-build" "$IPA_FILE")
+          if [[ -n "$BUNDLE_ID" ]]; then
+            ARGS+=("--bundle-id" "$BUNDLE_ID")
+          fi
+          if [[ -n "$DISPLAY_NAME" ]]; then
+            ARGS+=("--display-name" "$DISPLAY_NAME")
+          fi
+          if [[ "$STRIP_PLUGINS" == "true" ]]; then
+            ARGS+=("--strip-plugins")
+          fi
+          ./mac_build_ipa.sh "${ARGS[@]}"
+
+      - name: Upload Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Philot-iOS-Output
+          path: |
+            dist/libPhilotMod.dylib
+            dist/PhilotMod.framework
+            dist/*.ipa
+          if-no-files-found: error
