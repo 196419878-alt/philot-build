@@ -1,0 +1,38 @@
+workflows:
+  philot-ios-ipa:
+    name: Build Philot iOS Dylib & IPA
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    environment:
+      xcode: latest
+    scripts:
+      - name: Ensure scripts executable
+        script: |
+          chmod +x mac_build_ipa.sh tools/build_ios_dylib.sh tools/package_ipa.sh tools/macho_inject.py
+
+      - name: Build libPhilotMod.dylib & PhilotMod.framework
+        script: |
+          ./mac_build_ipa.sh --dylib-only
+
+      - name: Download and merge split IPA
+        script: |
+          mkdir -p input
+          curl -fL --retry 3 "https://github.com/196419878-alt/phi/releases/download/v1.0-base/Phigros-4.2.0.zip.001" -o part1.bin
+          curl -fL --retry 3 "https://github.com/196419878-alt/phi/releases/download/v1.0-base/Phigros-4.2.0.zip.002" -o part2.bin
+          cat part1.bin part2.bin > Phigros_merged.zip
+          unzip -o Phigros_merged.zip -d input/
+          rm -f part1.bin part2.bin Phigros_merged.zip
+          ls -lh input/
+
+      - name: Repack IPA
+        script: |
+          IPA_FILE="$(find input -maxdepth 2 -name "*.ipa" | head -n 1)"
+          if [[ -z "$IPA_FILE" ]]; then
+            echo "Error: No .ipa found in input/"
+            exit 1
+          fi
+          ./mac_build_ipa.sh --skip-build "$IPA_FILE"
+    artifacts:
+      - dist/libPhilotMod.dylib
+      - dist/PhilotMod.framework
+      - dist/*.ipa
