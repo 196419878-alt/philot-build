@@ -104,4 +104,4 @@ if [[ -z "$INPUT_IPA" ]]; then
   exit 0
 fi
 
-bash "$SCRIPT_DIR/tools/package_ipa.sh" "$INPUT_IPA" "${PASS_ARGS[@]}"
+bash "$SCRIPT_DIR/tools/package_ipa.sh" "$INPUT_IPA" ${PASS_ARGS[@]+"${PASS_ARGS[@]}"}
