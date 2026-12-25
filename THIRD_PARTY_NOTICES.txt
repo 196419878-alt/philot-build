@@ -1,0 +1,21 @@
+Philot third-party notices
+==========================
+
+Philot native component (libphilotmod.so)
+-----------------------------------------
+Copyright (c) 2026 Philot contributors
+
+This component is distributed under the Creative Commons
+Attribution-NonCommercial-ShareAlike 4.0 International License
+(CC BY-NC-SA 4.0). It is used for non-commercial purposes only.
+
+Philot is an unofficial fan-made mod. It is not affiliated with or endorsed by
+Pigeon Games. It contains and distributes no part of the game.
+All music, charts and artwork of Phigros belong to Pigeon Games and the
+original authors.
+
+Third-party components
+----------------------
+- stb_truetype, stb_vorbis (Sean Barrett): public domain / MIT.
+- cmdysj.ttf is the game's own face, embedded for Latin, digits and
+  Chinese/Japanese/Korean text; see its name table for attribution and licensing.
